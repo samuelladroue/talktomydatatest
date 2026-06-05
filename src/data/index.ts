@@ -1,544 +1,264 @@
-import type { Patient, ClinicalNote, CohortGroup, AuditEntry, TrendPoint } from '../types';
+import type {
+  Region, Kpi, NextStep, Dataset, DataRecord, Segment, AuditEntry, SeriesPoint,
+} from '../types';
 
-export const CLINICIANS = [
-  'Dr. Maya Hernandez',
-  'Dr. Emily Carter',
-  'Dr. Rachel Kim',
-  'Dr. Nora Bennett',
-  'Lauren Walsh, LCSW',
-  'Priya Shah, PMHNP',
-  'Amanda Lewis, LMFT',
-  'Chloe Martin, LCSW',
+/* ════════════════════════════════════════════════════════════════════════
+   Meridian — global consumer-electronics & accessories brand.
+   All figures synthetic and deterministic. Q3 FY26 unless noted.
+   Total Q3 sell-out = $1.62B (matches the hero answer).
+   ════════════════════════════════════════════════════════════════════════ */
+
+export const COMPANY = 'Meridian';
+export const QUARTER = 'Q3 FY26';
+export const PERIOD = 'Jul – Sep 2026';
+
+// Region chart colors — violet family + amber for the watch region
+const C_VIOLET = '#6D5EE6';
+const C_VIOLET_400 = '#9384EC';
+const C_LILAC = '#B9AEF2';
+const C_AMBER = '#E08600';
+const C_GREY = '#CDCBD8';
+
+export const REGIONS: Region[] = [
+  { id: 'amer', code: 'MER-AMER', name: 'Americas',     sellout: 612, yoy: 15.2, planVar:  4.1, margin: 41.8, trend: 'up',   color: C_VIOLET,     lead: 'D. Okafor' },
+  { id: 'emea', code: 'MER-EMEA', name: 'Europe',       sellout: 438, yoy:  6.4, planVar: -1.8, margin: 38.2, trend: 'up',   color: C_VIOLET_400, lead: 'S. Lindqvist' },
+  { id: 'apac', code: 'MER-APAC', name: 'Asia Pacific', sellout: 326, yoy: 18.4, planVar:  7.6, margin: 36.9, trend: 'up',   color: C_LILAC,      lead: 'R. Mehta' },
+  { id: 'jpn',  code: 'MER-JPN',  name: 'Japan',        sellout: 142, yoy: -3.1, planVar: -6.2, margin: 34.1, trend: 'down', color: C_AMBER,      lead: 'K. Tanaka' },
+  { id: 'row',  code: 'MER-ROW',  name: 'Other',        sellout: 102, yoy:  9.0, planVar:  1.2, margin: 33.4, trend: 'up',   color: C_GREY,       lead: 'L. Haddad' },
 ];
 
-export const COHORT_NAMES = [
-  'Postpartum Mental Health',
-  'Anxiety Therapy',
-  'Depression Therapy',
-  'Medication Management',
+export const TOTAL_SELLOUT = REGIONS.reduce((s, r) => s + r.sellout, 0); // 1620 → $1.62B
+export const TOTAL_YOY = 12.8;
+
+/* ── Overview KPI tiles ───────────────────────────────────────────────── */
+export const KPIS: Kpi[] = [
+  { id: 'sellout', label: 'Q3 sell-out',     value: '$1.62B', delta: 12.8, sub: 'vs $1.44B last year',  tone: 'up' },
+  { id: 'plan',    label: 'Attainment vs plan', value: '101.4%', delta: 1.4,  sub: '$22M above target',    tone: 'up' },
+  { id: 'margin',  label: 'Gross margin',     value: '38.6%',  delta: 0.7,  sub: '+70 bps YoY',          tone: 'up' },
+  { id: 'watch',   label: 'Region to watch',  value: 'Japan',  delta: -3.1, sub: 'Sell-out below plan',  tone: 'down' },
 ];
 
-const PATIENT_NAMES = [
-  'Emma Rodriguez', 'Sofia Martinez', 'Olivia Thompson', 'Ava Williams', 'Isabella Johnson',
-  'Mia Davis', 'Charlotte Brown', 'Amelia Jones', 'Harper Garcia', 'Evelyn Miller',
-  'Abigail Wilson', 'Emily Moore', 'Elizabeth Taylor', 'Mila Anderson', 'Ella Thomas',
-  'Avery Jackson', 'Camila White', 'Aria Harris', 'Scarlett Martin', 'Victoria Clark',
-  'Madison Lewis', 'Layla Robinson', 'Penelope Walker', 'Riley Hall', 'Zoey Allen',
-  'Nora Young', 'Lily Hernandez', 'Eleanor King', 'Hannah Wright', 'Lillian Lopez',
-  'Addison Hill', 'Aubrey Scott', 'Ellie Green', 'Stella Adams', 'Natalie Baker',
-  'Zoe Gonzalez', 'Leah Nelson', 'Hazel Carter', 'Violet Mitchell', 'Aurora Perez',
-  'Savannah Roberts', 'Audrey Turner', 'Brooklyn Phillips', 'Bella Campbell', 'Claire Parker',
-  'Skylar Evans', 'Lucy Edwards', 'Anna Collins', 'Caroline Stewart', 'Genesis Sanchez',
-  'Aaliyah Morris', 'Kennedy Rogers', 'Samantha Reed', 'Naomi Cook', 'Elena Morgan',
-  'Aria Bell', 'Chloe Murphy', 'Kinsley Bailey', 'Allison Rivera', 'Gabrielle Richardson',
-  'Alexa Cox', 'Maya Howard', 'Madelyn Ward', 'Reese Torres', 'Stella Peterson',
-  'Serenity Gray', 'Savannah Ramirez', 'Lilliana James', 'Ariana Watson', 'Cora Brooks',
-  'Melody Kelly', 'Ariel Price', 'Iris Bennett', 'Rosalie Wood', 'Adeline Barnes',
-  'Brooklynn Ross', 'Adaline Henderson', 'Josephine Coleman', 'Paige Flores', 'Eliana Butler',
+/* ── Chart datasets ───────────────────────────────────────────────────── */
+export const SELLOUT_BY_REGION = REGIONS.map(r => ({ region: r.name, value: r.sellout, color: r.color }));
+export const GROWTH_BY_REGION  = REGIONS.map(r => ({ region: r.name, value: r.yoy }));
+export const MARGIN_BY_REGION  = REGIONS.map(r => ({ region: r.name, value: r.margin, color: r.color }));
+export const PLAN_VARIANCE     = REGIONS.map(r => ({ region: r.name, value: r.planVar }));
+
+export const CHANNEL_MIX = [
+  { channel: 'Owned retail', value: 34, color: C_VIOLET },
+  { channel: 'E-commerce',   value: 29, color: C_VIOLET_400 },
+  { channel: 'Marketplace',  value: 21, color: C_LILAC },
+  { channel: 'Distribution', value: 16, color: C_GREY },
 ];
 
-const THEMES_POOL = [
-  'anxiety escalation', 'sleep disruption', 'panic episodes', 'medication adherence',
-  'missed appointments', 'postpartum symptoms', 'work stress', 'family stress',
-  'emotional overwhelm', 'treatment improvement', 'worsening symptoms', 'dropout risk',
-  'concentration difficulty', 'appetite changes', 'social withdrawal', 'avoidance behavior',
-  'nighttime anxiety', 'partner support', 'treatment motivation', 'mood instability',
+// Revenue bridge last year → this year, $M contributions by region (signed)
+export const REVENUE_BRIDGE = [
+  { label: 'FY25 Q3', value: 1437, type: 'base' as const },
+  { label: 'Americas', value: 81, type: 'delta' as const },
+  { label: 'Europe', value: 26, type: 'delta' as const },
+  { label: 'Asia Pacific', value: 51, type: 'delta' as const },
+  { label: 'Japan', value: -5, type: 'delta' as const },
+  { label: 'Other', value: 30, type: 'delta' as const },
+  { label: 'FY26 Q3', value: 1620, type: 'total' as const },
 ];
 
-const TAGS_POOL = [
-  'Anxiety', 'Sleep', 'Medication', 'Panic', 'High Risk', 'Rising Acuity',
-  'Postpartum', 'Adherence', 'Engagement', 'Follow-up', 'Depression', 'Stress',
+/* ── Time series (Jan–Sep FY26) ───────────────────────────────────────── */
+const M = (vals: number[]): SeriesPoint[] =>
+  ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'].map((month, i) => ({ month, value: vals[i] }));
+
+export const TREND_SERIES: Record<string, SeriesPoint[]> = {
+  sellout:        M([148, 156, 162, 171, 168, 179, 186, 194, 203]),     // $M / month
+  planAttainment: M([97.2, 98.1, 99.4, 100.2, 99.6, 100.8, 101.0, 101.2, 101.4]),
+  grossMargin:    M([37.4, 37.6, 37.9, 38.0, 38.1, 38.3, 38.4, 38.5, 38.6]),
+  americas:       M([54, 57, 59, 62, 61, 64, 66, 69, 71]),
+  apac:           M([28, 30, 31, 34, 33, 36, 38, 41, 43]),
+  japan:          M([18, 17, 17, 16, 16, 15, 15, 14, 13]),
+  inventoryWeeks: M([9.1, 8.8, 8.4, 8.0, 7.7, 7.2, 6.8, 6.3, 5.9]),     // weeks of supply (falling = tightening)
+  returnsRate:    M([2.9, 2.8, 2.7, 2.6, 2.6, 2.5, 2.4, 2.4, 2.3]),
+};
+
+/* ── Recommended next steps (the screenshot's action list) ────────────── */
+export const NEXT_STEPS: NextStep[] = [
+  { id: 'ns1', title: 'Increase launch allocation to Americas', detail: 'Americas is +4.1% over plan with the strongest attach rate. Shift 6% of launch units from slower regions.', impact: '+$24M upside', tone: 'up' },
+  { id: 'ns2', title: 'Accelerate inventory into Asia Pacific',  detail: 'APAC is growing +18.4% YoY but weeks-of-supply fell to 5.9. Pull forward the Q4 replenishment wave.', impact: 'protects $31M', tone: 'accent' },
+  { id: 'ns3', title: 'Support Japan with targeted marketing',   detail: 'Japan sell-out is -6.2% to plan, concentrated in the mid-tier line. Fund a focused retail-media push before launch.', impact: 'recover $9M', tone: 'watch' },
 ];
 
-function seededRandom(seed: number): () => number {
-  let s = seed;
-  return () => {
-    s = (s * 1664525 + 1013904223) & 0xffffffff;
-    return (s >>> 0) / 0xffffffff;
-  };
+/* ── Connected systems (Data sources page) ────────────────────────────── */
+export const DATASETS: Dataset[] = [
+  { id: 'ds-sellout', name: 'Sell-out & POS',     system: 'sellout', sourceLabel: 'Retail Link · POS feeds', records: 184320, freshness: 'Synced 12 min ago', status: 'live',    owner: 'Commercial Ops' },
+  { id: 'ds-finance', name: 'Finance & revenue',  system: 'finance', sourceLabel: 'NetSuite ERP',            records: 52940,  freshness: 'Synced 38 min ago', status: 'live',    owner: 'FP&A' },
+  { id: 'ds-supply',  name: 'Supply & inventory', system: 'supply',  sourceLabel: 'Manhattan WMS',           records: 76110,  freshness: 'Syncing now',       status: 'syncing', owner: 'Supply Chain' },
+  { id: 'ds-plan',    name: 'Plan & targets',     system: 'finance', sourceLabel: 'Anaplan',                 records: 12480,  freshness: 'Synced 2 h ago',    status: 'live',    owner: 'FP&A' },
+];
+
+/* ── Records (rows for Data sources table; also reused as grounding) ───── */
+function rec(
+  id: string, dataset: string, system: DataRecord['system'], region: string,
+  entity: string, metric: string, value: string, date: string,
+  tags: string[], excerpt: string, fullText: string, confidence: DataRecord['confidence'],
+): DataRecord {
+  return { id, dataset, system, region, entity, metric, value, date, tags, excerpt, fullText, confidence };
 }
 
-function pick<T>(arr: T[], rng: () => number): T {
-  return arr[Math.floor(rng() * arr.length)];
-}
-
-function pickN<T>(arr: T[], n: number, rng: () => number): T[] {
-  const shuffled = [...arr].sort(() => rng() - 0.5);
-  return shuffled.slice(0, n);
-}
-
-const RISK_LEVELS: Array<Patient['riskLevel']> = ['low', 'low', 'medium', 'medium', 'medium', 'high', 'high', 'critical'];
-const ACUITY_TRENDS: Array<Patient['acuityTrend']> = ['improving', 'stable', 'stable', 'worsening', 'worsening'];
-const ENGAGEMENT_LEVELS: Array<Patient['engagementLevel']> = ['high', 'medium', 'medium', 'low'];
-
-const DATES_2026 = [
-  'Jan 8', 'Jan 14', 'Jan 22', 'Feb 3', 'Feb 11', 'Feb 19', 'Feb 27',
-  'Mar 5', 'Mar 12', 'Mar 19', 'Mar 26', 'Apr 2', 'Apr 8', 'Apr 15',
-  'Apr 22', 'Apr 28', 'May 1', 'May 7', 'May 9', 'May 12',
+export const RECORDS: DataRecord[] = [
+  rec('MER-SO-04821', 'ds-sellout', 'sellout', 'Americas', 'Aurora Buds Pro', 'Sell-out units', '184,200 u', 'Sep 28, 2026', ['Launch', 'Top SKU', 'Above plan'],
+    'Americas sell-out for Aurora Buds Pro reached 184.2K units in Q3, +21% YoY, led by owned-retail and marketplace.',
+    'Aurora Buds Pro sell-out in the Americas reached 184,200 units for Q3 FY26, up 21% year over year. Owned-retail drove 38% of volume, marketplace 27%. Attach rate to the flagship line held at 0.41. Inventory position is healthy at 6.4 weeks of supply. Recommend protecting launch allocation given the attach strength.',
+    'very-high'),
+  rec('MER-SO-04822', 'ds-sellout', 'sellout', 'Asia Pacific', 'Aurora Buds Pro', 'Sell-out units', '96,400 u', 'Sep 27, 2026', ['Growth', 'Supply risk'],
+    'APAC sell-out accelerated to 96.4K units, +18.4% YoY, but weeks-of-supply fell to 5.9 — replenishment lagging demand.',
+    'Asia Pacific sell-out for Aurora Buds Pro reached 96,400 units in Q3, growing 18.4% year over year. Demand is outpacing the replenishment plan: weeks of supply dropped from 7.2 to 5.9 over the quarter. Without an accelerated Q4 wave, stockout risk rises into the launch window.',
+    'high'),
+  rec('MER-FN-22107', 'ds-finance', 'finance', 'Americas', 'Net revenue — AMER', 'Net revenue', '$612.0M', 'Sep 30, 2026', ['Above plan', 'Quarter close'],
+    'Americas net revenue closed at $612.0M for Q3, +4.1% versus plan and +15.2% YoY.',
+    'Americas net revenue for Q3 FY26 closed at $612.0M, 4.1% above the operating plan and 15.2% above prior year. Gross margin held at 41.8%, the strongest of any region, supported by favorable channel mix toward owned retail.',
+    'very-high'),
+  rec('MER-FN-22140', 'ds-finance', 'finance', 'Japan', 'Net revenue — JPN', 'Net revenue', '$142.0M', 'Sep 30, 2026', ['Below plan', 'Watch'],
+    'Japan net revenue of $142.0M finished -6.2% to plan, the only region below target this quarter.',
+    'Japan net revenue for Q3 FY26 was $142.0M, 6.2% below the operating plan and down 3.1% year over year. The shortfall concentrates in the mid-tier accessory line; flagship demand was stable. FX was a modest -0.8% headwind. A targeted retail-media push is proposed ahead of the Q4 launch.',
+    'high'),
+  rec('MER-SU-31588', 'ds-supply', 'supply', 'Asia Pacific', 'DC-Singapore', 'Weeks of supply', '5.9 wks', 'Sep 29, 2026', ['Supply risk', 'Replenish'],
+    'Singapore DC weeks-of-supply fell to 5.9, below the 7.0 floor for the launch SKUs.',
+    'The Singapore distribution center is carrying 5.9 weeks of supply for the launch SKU set, below the 7.0-week safety floor. Inbound lead time from the contract manufacturer is 4.5 weeks. Pulling the Q4 replenishment wave forward by two weeks restores cover before the launch.',
+    'high'),
+  rec('MER-SU-31602', 'ds-supply', 'supply', 'Americas', 'DC-Dallas', 'Weeks of supply', '6.4 wks', 'Sep 29, 2026', ['Healthy'],
+    'Dallas DC holds 6.4 weeks of supply across the flagship line — within target.',
+    'The Dallas distribution center holds 6.4 weeks of supply across the flagship line, within the 6.0–8.0 target band. No replenishment action required this cycle. Allocation headroom exists to support a launch-units shift toward the Americas.',
+    'very-high'),
+  rec('MER-FN-22155', 'ds-finance', 'finance', 'Europe', 'Net revenue — EMEA', 'Net revenue', '$438.0M', 'Sep 30, 2026', ['On plan'],
+    'Europe net revenue of $438.0M landed -1.8% to plan, +6.4% YoY; promotional depth weighed on margin.',
+    'Europe net revenue for Q3 FY26 was $438.0M, 1.8% below plan but up 6.4% year over year. Gross margin compressed to 38.2% on deeper promotional activity in the DACH market. Underlying unit demand was in line with plan.',
+    'high'),
+  rec('MER-SO-04890', 'ds-sellout', 'sellout', 'Europe', 'Halo Charge Pad', 'Sell-out units', '71,800 u', 'Sep 26, 2026', ['Promo', 'Margin watch'],
+    'Halo Charge Pad sell-out of 71.8K units in EMEA was promo-driven; margin per unit down 280 bps.',
+    'Halo Charge Pad sell-out in Europe reached 71,800 units, supported by a deeper-than-planned promotion in DACH. Volume hit target but margin per unit fell 280 basis points. Recommend tightening promo depth in Q4 to protect the margin line.',
+    'medium'),
+  rec('MER-FN-22168', 'ds-finance', 'finance', 'Asia Pacific', 'Net revenue — APAC', 'Net revenue', '$326.0M', 'Sep 30, 2026', ['Above plan', 'Growth'],
+    'APAC net revenue of $326.0M closed +7.6% to plan and +18.4% YoY — fastest-growing region.',
+    'Asia Pacific net revenue for Q3 FY26 closed at $326.0M, 7.6% above plan and 18.4% above prior year, the fastest-growing region. Growth is broad-based across India and Southeast Asia. The constraint is supply, not demand.',
+    'very-high'),
+  rec('MER-SU-31640', 'ds-supply', 'supply', 'Japan', 'DC-Osaka', 'Weeks of supply', '9.2 wks', 'Sep 29, 2026', ['Overstock'],
+    'Osaka DC is carrying 9.2 weeks of supply on the mid-tier line as sell-out softens.',
+    'The Osaka distribution center is carrying 9.2 weeks of supply on the mid-tier accessory line, above the 8.0-week ceiling, as sell-out softens. Demand-shaping through targeted marketing is preferred over markdown to avoid further margin erosion.',
+    'medium'),
+  rec('MER-SO-04915', 'ds-sellout', 'sellout', 'Americas', 'Pulse Watch 3', 'Sell-out units', '58,300 u', 'Sep 25, 2026', ['Launch', 'Attach'],
+    'Pulse Watch 3 sell-out of 58.3K units in the Americas shows a 0.41 attach rate to the flagship.',
+    'Pulse Watch 3 sell-out in the Americas reached 58,300 units with a 0.41 attach rate to the flagship line, the highest of any accessory. This is the core evidence for shifting incremental launch allocation toward the Americas.',
+    'high'),
+  rec('MER-FN-22190', 'ds-finance', 'finance', 'Other', 'Net revenue — RoW', 'Net revenue', '$102.0M', 'Sep 30, 2026', ['On plan'],
+    'Rest-of-world net revenue of $102.0M finished +1.2% to plan and +9.0% YoY.',
+    'Rest-of-world net revenue for Q3 FY26 was $102.0M, 1.2% above plan and 9.0% above prior year. The Middle East drove the upside. No action flagged.',
+    'high'),
 ];
 
-const SUGGESTED_ACTIONS = [
-  'Schedule follow-up this week',
-  'Review medication plan with prescriber',
-  'Proactive outreach recommended',
-  'Assign care coordinator',
-  'Continue current plan — stable progress',
-  'Escalate to clinical supervisor',
-  'Evaluate dropout risk at next visit',
-  'Sleep intervention consult recommended',
+/* ── Segments (region / product groupings — reskin of cohorts) ─────────── */
+export const SEGMENTS: Segment[] = [
+  { id: 'seg-1', name: 'Launch accelerators',     description: 'SKUs and regions over plan with high flagship attach — the best home for incremental launch units.', accounts: 14, revenue: 384, share: 23.7, confidence: 95, trend: 'up',   suggestedAction: 'Shift 6% of launch allocation here', accent: 'up' },
+  { id: 'seg-2', name: 'High-growth, supply-constrained', description: 'Regions growing double digits where weeks-of-supply has fallen below the safety floor.', accounts: 9,  revenue: 326, share: 20.1, confidence: 91, trend: 'up',   suggestedAction: 'Pull forward Q4 replenishment', accent: 'accent' },
+  { id: 'seg-3', name: 'Margin-at-risk promotions', description: 'Lines hitting volume targets through promo depth that is eroding margin per unit.', accounts: 11, revenue: 218, share: 13.5, confidence: 88, trend: 'flat', suggestedAction: 'Tighten promo depth in Q4', accent: 'watch' },
+  { id: 'seg-4', name: 'Below-plan, demand-soft',  description: 'Regions and SKUs under plan where the gap is demand, not supply — Japan mid-tier leads.', accounts: 7,  revenue: 142, share: 8.8,  confidence: 90, trend: 'down', suggestedAction: 'Fund targeted retail-media push', accent: 'down' },
+  { id: 'seg-5', name: 'Steady core',              description: 'Mature regions tracking to plan with stable margin and healthy inventory cover.', accounts: 18, revenue: 540, share: 33.3, confidence: 93, trend: 'up',   suggestedAction: 'Maintain plan; no action', accent: 'neutral' },
 ];
 
-const NOTE_EXCERPTS: Array<{ text: string; themes: string[]; tags: string[] }> = [
-  {
-    text: 'Patient reports panic episodes increasing from weekly to nearly daily, especially at night. Sleep reduced to 3–4 hours. Expresses significant distress and difficulty functioning at work.',
-    themes: ['panic episodes', 'sleep disruption', 'anxiety escalation', 'work stress'],
-    tags: ['Panic', 'Sleep', 'High Risk', 'Rising Acuity'],
-  },
-  {
-    text: 'Patient describes increasing anxiety before work and difficulty leaving home. Avoidance behaviors have expanded over the last two weeks. Partner reports household responsibilities have shifted.',
-    themes: ['anxiety escalation', 'avoidance behavior', 'work stress'],
-    tags: ['Anxiety', 'High Risk'],
-  },
-  {
-    text: 'Session focused on postpartum mood changes. Patient tearful, reports difficulty bonding with infant, poor appetite, and nighttime anxiety spikes. Partner support described as strong.',
-    themes: ['postpartum symptoms', 'nighttime anxiety', 'partner support', 'sleep disruption'],
-    tags: ['Postpartum', 'Anxiety', 'Sleep'],
-  },
-  {
-    text: 'Patient missed last two scheduled sessions. When contacted, reports feeling overwhelmed and unable to engage. Medication taken inconsistently. High dropout concern flagged.',
-    themes: ['missed appointments', 'emotional overwhelm', 'medication adherence', 'dropout risk'],
-    tags: ['High Risk', 'Adherence', 'Follow-up', 'Rising Acuity'],
-  },
-  {
-    text: 'Patient reports noticeable improvement in mood over the past three weeks. Sleep has normalized to 6–7 hours. Panic episodes reduced significantly. Engaging actively with CBT techniques.',
-    themes: ['treatment improvement', 'sleep disruption'],
-    tags: ['Anxiety', 'Sleep'],
-  },
-  {
-    text: 'Depression symptoms remain moderate. Patient describes persistent low motivation, decreased appetite, and difficulty maintaining daily routines. Medication adjusted last month; partial response noted.',
-    themes: ['worsening symptoms', 'medication adherence', 'emotional overwhelm'],
-    tags: ['Depression', 'Medication', 'Adherence'],
-  },
-  {
-    text: 'Patient reports feeling stuck. Identifies family stress as primary driver. Sleep disrupted. Has not rescheduled after missed appointment three weeks ago. Expressed ambivalence about treatment.',
-    themes: ['family stress', 'sleep disruption', 'missed appointments', 'dropout risk'],
-    tags: ['Sleep', 'Follow-up', 'High Risk'],
-  },
-  {
-    text: 'Strong therapeutic alliance noted. Patient completed all homework assignments, reports progress on boundary-setting with family members. Mood lifting. Continue current approach.',
-    themes: ['treatment improvement', 'partner support', 'treatment motivation'],
-    tags: ['Engagement'],
-  },
-  {
-    text: 'Patient reports medication side effects causing nausea, leading to missed doses. Anxiety elevated as a result. Sleep fragmented. Referred for medication review with PMHNP.',
-    themes: ['medication adherence', 'anxiety escalation', 'sleep disruption'],
-    tags: ['Medication', 'Anxiety', 'Sleep', 'Adherence'],
-  },
-  {
-    text: 'Postpartum anxiety symptoms discussed at length. Patient struggling with intrusive thoughts about infant safety. Sleep broken into 1–2 hour segments. Strong motivation to engage expressed.',
-    themes: ['postpartum symptoms', 'nighttime anxiety', 'sleep disruption', 'treatment motivation'],
-    tags: ['Postpartum', 'Anxiety', 'Sleep', 'Rising Acuity'],
-  },
-  {
-    text: 'Patient endorsed concentration difficulty and mood instability at work. Reports recent performance review triggered anxiety spiral. Has maintained appointment attendance. Medication consistent.',
-    themes: ['concentration difficulty', 'mood instability', 'work stress', 'anxiety escalation'],
-    tags: ['Anxiety', 'Stress'],
-  },
-  {
-    text: 'Significant emotional overwhelm reported. Patient cried throughout session. Identified three major stressors: childcare, finances, partner relationship. Referral to couples therapy discussed.',
-    themes: ['emotional overwhelm', 'family stress', 'partner support'],
-    tags: ['Stress', 'High Risk'],
-  },
-  {
-    text: 'Patient describes social withdrawal increasing over past month. Cancelled plans with friends, avoiding phone calls. Appetite decreased. Sleep inconsistent. Low energy throughout day.',
-    themes: ['social withdrawal', 'worsening symptoms', 'sleep disruption', 'appetite changes'],
-    tags: ['Depression', 'Sleep'],
-  },
-  {
-    text: 'Medication adherence reviewed. Patient using pill tracker app — adherence improved to approximately 85% over past 30 days. Reports mood more stable. Fewer panic episodes this week.',
-    themes: ['medication adherence', 'treatment improvement'],
-    tags: ['Medication', 'Adherence'],
-  },
-  {
-    text: 'Patient reports nighttime anxiety peaks preventing sleep onset. Ruminative thoughts about parenting. Partner supportive but also fatigued. Psychoeducation on sleep hygiene provided.',
-    themes: ['nighttime anxiety', 'postpartum symptoms', 'sleep disruption', 'partner support'],
-    tags: ['Postpartum', 'Sleep', 'Anxiety'],
-  },
-  {
-    text: 'Increasing work stress correlated with anxiety escalation. Patient describes difficulty delegating and fear of failure at job. Physical symptoms: chest tightness, shortness of breath reported.',
-    themes: ['work stress', 'anxiety escalation', 'panic episodes'],
-    tags: ['Anxiety', 'Stress', 'Panic'],
-  },
-  {
-    text: 'Patient engaged and motivated this session. Discussed relapse prevention planning. Reports panic episodes now weekly and manageable. Sleep 6+ hours most nights. Discharge planning initiated.',
-    themes: ['treatment improvement', 'treatment motivation'],
-    tags: ['Engagement'],
-  },
-  {
-    text: 'Mood low despite medication continuation. Patient reports hopelessness, difficulty seeing improvement. Passive ideation denied. Risk assessment completed — no acute safety concern. Continue monitoring.',
-    themes: ['worsening symptoms', 'emotional overwhelm', 'medication adherence'],
-    tags: ['Depression', 'High Risk', 'Follow-up'],
-  },
-  {
-    text: 'Patient missed appointment without notice. Follow-up call attempted twice. Patient responded by text: "not ready to come in." Dropout risk elevated. Care team alerted.',
-    themes: ['missed appointments', 'dropout risk', 'emotional overwhelm'],
-    tags: ['Follow-up', 'High Risk', 'Rising Acuity'],
-  },
-  {
-    text: 'Session addressed anxiety management techniques. Patient practiced grounding exercises in session. Reports these helpful during nighttime anxiety episodes. Assigned daily mindfulness practice.',
-    themes: ['anxiety escalation', 'nighttime anxiety', 'treatment motivation'],
-    tags: ['Anxiety'],
-  },
-];
+/* ── Region detail (Americas drill-down) ──────────────────────────────── */
+export const REGION_DETAIL = {
+  id: 'amer',
+  code: 'MER-AMER',
+  name: 'Americas',
+  lead: 'D. Okafor',
+  summary: 'Americas is the strongest region this quarter: $612M sell-out, +15.2% YoY and +4.1% over plan, with the highest gross margin (41.8%) and a healthy 6.4 weeks of supply. The attach rate on accessories is the best in the network, making it the most efficient home for incremental launch units.',
+  kpis: [
+    { id: 'a-so', label: 'Q3 sell-out',  value: '$612M', delta: 15.2, sub: 'vs $531M LY', tone: 'up' as const },
+    { id: 'a-pl', label: 'vs plan',      value: '+4.1%', delta: 4.1,  sub: '$24M above', tone: 'up' as const },
+    { id: 'a-mg', label: 'Gross margin', value: '41.8%', delta: 1.1,  sub: '+110 bps YoY', tone: 'up' as const },
+    { id: 'a-ws', label: 'Weeks of supply', value: '6.4', delta: 0, sub: 'within target', tone: 'neutral' as const },
+  ],
+  timeline: [
+    { date: 'Jul 2026', sellout: 198, note: 'Quarter opened +12% YoY; owned retail led.' },
+    { date: 'Aug 2026', sellout: 206, note: 'Marketplace promotion lifted attach to 0.39.' },
+    { date: 'Sep 2026', sellout: 208, note: 'Pulse Watch 3 launch pushed attach to 0.41; quarter closed +4.1% to plan.' },
+  ],
+  channels: [
+    { channel: 'Owned retail', value: 38, color: C_VIOLET },
+    { channel: 'E-commerce',   value: 31, color: C_VIOLET_400 },
+    { channel: 'Marketplace',  value: 22, color: C_LILAC },
+    { channel: 'Distribution', value: 9,  color: C_GREY },
+  ],
+  topSkus: [
+    { sku: 'Aurora Buds Pro', units: '184.2K', delta: 21.0 },
+    { sku: 'Pulse Watch 3',   units: '58.3K',  delta: 34.0 },
+    { sku: 'Halo Charge Pad', units: '49.1K',  delta: 8.0 },
+    { sku: 'Aurora Buds',     units: '41.7K',  delta: -4.0 },
+  ],
+};
 
-function generateNote(id: string, patientId: string, patientIdx: number, noteIdx: number): ClinicalNote {
-  const rng = seededRandom(patientIdx * 100 + noteIdx + 7);
-  const template = NOTE_EXCERPTS[Math.floor(rng() * NOTE_EXCERPTS.length)];
-  const clinician = CLINICIANS[Math.floor(rng() * CLINICIANS.length)];
-  const cohort = COHORT_NAMES[Math.floor(rng() * COHORT_NAMES.length)];
-  const date = DATES_2026[Math.floor(rng() * DATES_2026.length)];
-  const riskLevel = RISK_LEVELS[Math.floor(rng() * RISK_LEVELS.length)];
-  const tags = pickN(template.tags, Math.min(3, template.tags.length), rng);
+/* ── Signal extraction (raw report → structured signals) ──────────────── */
+export const RAW_REPORT = `Q3 wrap, Americas. Net revenue came in at $612M, about 4% ahead of plan and up 15% on last year. Owned retail and marketplace did the heavy lifting. Aurora Buds Pro had a standout quarter, 184K units, with Pulse Watch 3 attach climbing to 0.41 after the September launch. Margin held at roughly 42%, best in the network. Dallas DC is sitting around 6.4 weeks of supply, comfortable. The main opportunity is that we are leaving launch units on the table in slower regions that would convert better here.`;
 
-  const anxietyOptions = ['Stable', 'Mildly elevated', 'Worsening', 'Significantly worsening', 'Improving'];
-  const sleepOptions = ['Normal (6–8 hrs)', 'Mildly disrupted', 'Disrupted (4–5 hrs)', 'Severely disrupted (< 4 hrs)'];
-  const adherenceOptions = ['Consistent', 'Mostly consistent', 'Inconsistent', 'Poor'];
-  const trendOptions = ['Improving', 'Stable', 'Worsening'];
+export const EXTRACTED_SIGNALS = {
+  region: 'Americas',
+  metrics: [
+    { label: 'Net revenue', value: '$612M', tone: 'up' as const },
+    { label: 'vs plan', value: '+4.1%', tone: 'up' as const },
+    { label: 'YoY growth', value: '+15.2%', tone: 'up' as const },
+    { label: 'Gross margin', value: '41.8%', tone: 'up' as const },
+  ],
+  drivers: ['Owned retail', 'Marketplace', 'Pulse Watch 3 launch'],
+  topSku: 'Aurora Buds Pro — 184.2K units',
+  attachRate: '0.41 (flagship attach)',
+  supplyPosition: 'Dallas DC 6.4 weeks — within target',
+  opportunity: 'Reallocate launch units from slower regions to Americas',
+  riskFlags: ['None material this quarter'],
+  suggestedSegment: 'Launch accelerators',
+  confidence: 'Very high',
+  confidenceScore: 96,
+};
 
-  return {
-    id,
-    patientId,
-    date: `${date}, 2026`,
-    clinician,
-    cohort,
-    riskLevel,
-    themes: template.themes,
-    excerpt: template.text.slice(0, 120) + '…',
-    fullText: template.text,
-    tags,
-    signals: {
-      symptoms: pickN(['panic episodes', 'sleep disruption', 'concentration difficulty', 'mood instability', 'appetite changes', 'social withdrawal'], 3, rng),
-      anxietyTrend: pick(anxietyOptions, rng),
-      depressionTrend: pick(trendOptions, rng),
-      sleepQuality: pick(sleepOptions, rng),
-      medicationAdherence: pick(adherenceOptions, rng),
-      appointmentAdherence: pick(['Consistent', 'One missed', 'Multiple missed'], rng),
-      riskFlags: template.tags.includes('High Risk') ? ['Rising anxiety', 'Appointment disengagement risk'] : [],
-      protectiveFactors: rng() > 0.5 ? ['Partner support', 'Treatment motivation'] : ['Treatment motivation'],
-      treatmentResponse: pick(['Positive', 'Partial', 'Minimal', 'Pending assessment'], rng),
-      suggestedFollowUp: pick(SUGGESTED_ACTIONS, rng),
-      acuityTrend: pick(trendOptions, rng),
-      confidenceScore: Math.round(82 + rng() * 17),
-    },
-  };
-}
-
-export const PATIENTS: Patient[] = PATIENT_NAMES.map((name, i) => {
-  const rng = seededRandom(i * 31 + 17);
-  const cohort = COHORT_NAMES[Math.floor(rng() * COHORT_NAMES.length)];
-  const clinician = CLINICIANS[Math.floor(rng() * CLINICIANS.length)];
-  const riskLevel = RISK_LEVELS[Math.floor(rng() * RISK_LEVELS.length)];
-  const acuityTrend = ACUITY_TRENDS[Math.floor(rng() * ACUITY_TRENDS.length)];
-  const engagementLevel = ENGAGEMENT_LEVELS[Math.floor(rng() * ENGAGEMENT_LEVELS.length)];
-  const themes = pickN(THEMES_POOL, 3 + Math.floor(rng() * 3), rng);
-  const noteCount = 2 + Math.floor(rng() * 5);
-
-  return {
-    id: `PT-${1001 + i}`,
-    name,
-    age: 24 + Math.floor(rng() * 22),
-    cohort,
-    clinician,
-    riskLevel,
-    acuityTrend,
-    themes,
-    lastVisit: pick(DATES_2026.slice(10), rng) + ', 2026',
-    engagementLevel,
-    noteCount,
-    suggestedAction: pick(SUGGESTED_ACTIONS, rng),
-  };
-});
-
-// Generate 250 clinical notes distributed across 80 patients
-let noteCounter = 0;
-export const CLINICAL_NOTES: ClinicalNote[] = [];
-
-PATIENTS.forEach((patient, pi) => {
-  for (let ni = 0; ni < patient.noteCount; ni++) {
-    noteCounter++;
-    const note = generateNote(`NOTE-${noteCounter.toString().padStart(4, '0')}`, patient.id, pi, ni);
-    note.clinician = patient.clinician;
-    note.cohort = patient.cohort;
-    CLINICAL_NOTES.push(note);
-  }
-});
-
-// Ensure we reach 250 by adding extra notes to patients
-while (CLINICAL_NOTES.length < 250) {
-  const pi = CLINICAL_NOTES.length % 80;
-  const ni = Math.floor(CLINICAL_NOTES.length / 80) + 10;
-  noteCounter++;
-  const note = generateNote(`NOTE-${noteCounter.toString().padStart(4, '0')}`, PATIENTS[pi].id, pi, ni);
-  note.clinician = PATIENTS[pi].clinician;
-  note.cohort = PATIENTS[pi].cohort;
-  CLINICAL_NOTES.push(note);
-}
-
-export const COHORTS: CohortGroup[] = [
-  {
-    id: 'cohort-1',
-    name: 'Rising Anxiety + Sleep Disruption',
-    description: 'Patients with documented anxiety escalation and concurrent sleep deterioration signals across recent notes.',
-    patientCount: 19,
-    noteCount: 47,
-    confidence: 94,
-    color: 'bg-blue-50 border-blue-200',
-    colorDark: 'text-blue-700',
-    suggestedAction: 'Schedule care coordinator review; consider sleep-focused intervention',
-    trend: 'worsening',
-  },
-  {
-    id: 'cohort-2',
-    name: 'Postpartum Sleep Deterioration',
-    description: 'Postpartum patients showing nighttime anxiety and sleep disruption patterns, often co-occurring with mood concerns.',
-    patientCount: 14,
-    noteCount: 38,
-    confidence: 91,
-    color: 'bg-purple-50 border-purple-200',
-    colorDark: 'text-purple-700',
-    suggestedAction: 'Earlier sleep intervention; proactive follow-up after escalation signals',
-    trend: 'worsening',
-  },
-  {
-    id: 'cohort-3',
-    name: 'Medication Adherence Risk',
-    description: 'Patients with repeated documentation of inconsistent medication use, often linked to side effects or high-stress periods.',
-    patientCount: 22,
-    noteCount: 54,
-    confidence: 88,
-    color: 'bg-amber-50 border-amber-200',
-    colorDark: 'text-amber-700',
-    suggestedAction: 'PMHNP review of current regimen; barrier assessment recommended',
-    trend: 'stable',
-  },
-  {
-    id: 'cohort-4',
-    name: 'Missed Appointment + Worsening Symptoms',
-    description: 'Patients combining appointment disengagement with symptom escalation — highest dropout risk signal.',
-    patientCount: 9,
-    noteCount: 21,
-    confidence: 96,
-    color: 'bg-red-50 border-red-200',
-    colorDark: 'text-red-700',
-    suggestedAction: 'Proactive outreach within 48 hours; care team alert issued',
-    trend: 'worsening',
-  },
-  {
-    id: 'cohort-5',
-    name: 'Improving Therapy Response',
-    description: 'Patients demonstrating consistent progress signals: reduced panic frequency, improved sleep, maintained appointment attendance.',
-    patientCount: 16,
-    noteCount: 42,
-    confidence: 92,
-    color: 'bg-emerald-50 border-emerald-200',
-    colorDark: 'text-emerald-700',
-    suggestedAction: 'Continue current plan; begin discharge planning discussion',
-    trend: 'improving',
-  },
-];
-
-// PT-1021 full timeline notes
-export const PT1021_NOTES = [
-  {
-    date: 'Mar 12, 2026',
-    clinician: 'Dr. Emily Carter',
-    excerpt: 'Patient reports anxiety manageable week-to-week with therapy. Panic episodes approximately once per week, often triggered by work deadlines. Sleep averaging 6–7 hours. Medication consistent. Engaged in session.',
-    signals: ['weekly panic episodes', 'work-related anxiety', 'stable sleep'],
-    riskLevel: 'medium' as const,
-    tags: ['Anxiety', 'Stress'],
-  },
-  {
-    date: 'Apr 8, 2026',
-    clinician: 'Dr. Emily Carter',
-    excerpt: 'Noticeable change in presentation. Patient reports panic episodes increasing — now 3–4 times per week. Sleep declining to 5 hours. Work stress intensifying. Discussed increasing session frequency.',
-    signals: ['escalating panic frequency', 'sleep deterioration', 'work stress'],
-    riskLevel: 'high' as const,
-    tags: ['Anxiety', 'Sleep', 'Rising Acuity'],
-  },
-  {
-    date: 'Apr 22, 2026',
-    clinician: 'Dr. Emily Carter',
-    excerpt: 'Patient reports panic episodes increasing from weekly to nearly daily, especially at night. Sleep reduced to 3–4 hours. Expresses significant distress and difficulty functioning at work. Risk level elevated.',
-    signals: ['near-daily panic episodes', 'severe sleep disruption', 'functional impairment'],
-    riskLevel: 'critical' as const,
-    tags: ['Panic', 'Sleep', 'High Risk', 'Rising Acuity'],
-  },
-  {
-    date: 'May 7, 2026',
-    clinician: 'Dr. Emily Carter',
-    excerpt: 'Follow-up after care coordinator outreach. Patient attended — reports slight improvement with increased session frequency. Panic episodes down to 3–4x/week. Sleep marginally improved (4–5 hrs). Medication consistent. Cautiously stable.',
-    signals: ['slight improvement', 'reduced panic frequency', 'marginal sleep recovery'],
-    riskLevel: 'high' as const,
-    tags: ['Anxiety', 'Sleep', 'Follow-up'],
-  },
-];
-
+/* ── Audit trail (query provenance) ───────────────────────────────────── */
 export const AUDIT_ENTRIES: AuditEntry[] = [
   {
     id: 'audit-001',
-    query: 'Which patients show signs of worsening anxiety over the last 60 days?',
-    sourceNotes: 37,
-    patientsAffected: 14,
-    confidence: 'High',
-    generatedAt: 'May 13, 2026 — 9:14 AM',
-    action: 'Exported to care coordinator queue',
-    sources: [
-      {
-        patientId: 'PT-1021',
-        date: 'Apr 22, 2026',
-        clinician: 'Dr. Emily Carter',
-        excerpt: 'Patient reports panic episodes increasing from weekly to nearly daily, especially at night. Sleep reduced to 3–4 hours.',
-        signals: ['worsening panic frequency', 'sleep deterioration'],
-      },
-      {
-        patientId: 'PT-1044',
-        date: 'Apr 28, 2026',
-        clinician: 'Lauren Walsh, LCSW',
-        excerpt: 'Patient describes increasing anxiety before work and difficulty leaving home.',
-        signals: ['worsening anxiety', 'avoidance behavior'],
-      },
-      {
-        patientId: 'PT-1033',
-        date: 'May 2, 2026',
-        clinician: 'Dr. Rachel Kim',
-        excerpt: 'Significant escalation in reported panic frequency. Patient now experiencing episodes during work hours, impacting performance.',
-        signals: ['panic escalation', 'functional impairment'],
-      },
+    query: 'Which regions are driving Q3 performance and where are we below plan?',
+    sources: 28, systemsUsed: ['sellout', 'finance', 'supply'], confidence: 'high',
+    generatedAt: 'Oct 2, 2026 — 9:14 AM',
+    action: 'Shared to leadership review deck',
+    sourceRows: [
+      { recordId: 'MER-FN-22107', system: 'finance', region: 'Americas', date: 'Sep 30, 2026', excerpt: 'Americas net revenue closed at $612.0M, +4.1% vs plan and +15.2% YoY.', signals: ['above plan', 'YoY growth'] },
+      { recordId: 'MER-FN-22168', system: 'finance', region: 'Asia Pacific', date: 'Sep 30, 2026', excerpt: 'APAC net revenue of $326.0M closed +7.6% to plan and +18.4% YoY.', signals: ['fastest growth'] },
+      { recordId: 'MER-FN-22140', system: 'finance', region: 'Japan', date: 'Sep 30, 2026', excerpt: 'Japan net revenue of $142.0M finished -6.2% to plan.', signals: ['below plan', 'watch'] },
     ],
   },
   {
     id: 'audit-002',
-    query: 'Which patients may be at risk of dropping out of care?',
-    sourceNotes: 21,
-    patientsAffected: 9,
-    confidence: 'High',
-    generatedAt: 'May 13, 2026 — 10:02 AM',
-    action: 'Shared with clinical supervisor',
-    sources: [
-      {
-        patientId: 'PT-1058',
-        date: 'May 1, 2026',
-        clinician: 'Chloe Martin, LCSW',
-        excerpt: 'Patient missed appointment without notice. Follow-up call attempted twice. Patient responded by text: "not ready to come in."',
-        signals: ['missed appointments', 'disengagement signal'],
-      },
-      {
-        patientId: 'PT-1067',
-        date: 'Apr 30, 2026',
-        clinician: 'Amanda Lewis, LMFT',
-        excerpt: 'Patient describes feeling overwhelmed and unable to prioritize therapy. Has not rescheduled after missed appointment three weeks ago.',
-        signals: ['dropout risk', 'emotional overwhelm'],
-      },
+    query: 'Which SKUs are at risk of stockout before the holiday launch?',
+    sources: 16, systemsUsed: ['supply', 'sellout'], confidence: 'high',
+    generatedAt: 'Oct 2, 2026 — 10:02 AM',
+    action: 'Exported to supply-chain queue',
+    sourceRows: [
+      { recordId: 'MER-SU-31588', system: 'supply', region: 'Asia Pacific', date: 'Sep 29, 2026', excerpt: 'Singapore DC weeks-of-supply fell to 5.9, below the 7.0 floor.', signals: ['supply risk', 'replenish'] },
+      { recordId: 'MER-SO-04822', system: 'sellout', region: 'Asia Pacific', date: 'Sep 27, 2026', excerpt: 'APAC sell-out accelerated to 96.4K units, +18.4% YoY.', signals: ['demand > supply'] },
     ],
   },
   {
     id: 'audit-003',
-    query: 'Compare postpartum patients with the general anxiety therapy cohort.',
-    sourceNotes: 66,
-    patientsAffected: 33,
-    confidence: 'High',
-    generatedAt: 'May 12, 2026 — 2:47 PM',
-    action: 'Reviewed in clinical team meeting',
-    sources: [
-      {
-        patientId: 'PT-1003',
-        date: 'Apr 15, 2026',
-        clinician: 'Priya Shah, PMHNP',
-        excerpt: 'Session focused on postpartum mood changes. Patient tearful, reports difficulty bonding with infant, poor appetite, and nighttime anxiety spikes.',
-        signals: ['postpartum symptoms', 'sleep disruption', 'nighttime anxiety'],
-      },
+    query: 'Compare Europe and Asia Pacific margin performance.',
+    sources: 21, systemsUsed: ['finance', 'sellout'], confidence: 'medium',
+    generatedAt: 'Oct 1, 2026 — 2:47 PM',
+    action: 'Reviewed in FP&A sync',
+    sourceRows: [
+      { recordId: 'MER-FN-22155', system: 'finance', region: 'Europe', date: 'Sep 30, 2026', excerpt: 'Europe margin compressed to 38.2% on deeper promotional activity in DACH.', signals: ['margin compression', 'promo'] },
+      { recordId: 'MER-FN-22168', system: 'finance', region: 'Asia Pacific', date: 'Sep 30, 2026', excerpt: 'APAC closed +7.6% to plan; constraint is supply, not demand.', signals: ['above plan'] },
     ],
   },
   {
     id: 'audit-004',
-    query: 'Analyze and structure this clinical note — PT-1021 Apr 22, 2026.',
-    sourceNotes: 1,
-    patientsAffected: 1,
-    confidence: 'Very High',
-    generatedAt: 'May 12, 2026 — 11:30 AM',
-    action: 'Saved to patient record',
-    sources: [
-      {
-        patientId: 'PT-1021',
-        date: 'Apr 22, 2026',
-        clinician: 'Dr. Emily Carter',
-        excerpt: 'Patient reports panic episodes increasing from weekly to nearly daily, especially at night. Sleep reduced to 3–4 hours.',
-        signals: ['rising anxiety', 'sleep deterioration', 'functional impairment'],
-      },
+    query: 'Summarize the Americas Q3 regional report into structured signals.',
+    sources: 1, systemsUsed: ['sellout', 'finance', 'supply'], confidence: 'very-high',
+    generatedAt: 'Oct 1, 2026 — 11:30 AM',
+    action: 'Saved to region record',
+    sourceRows: [
+      { recordId: 'MER-FN-22107', system: 'finance', region: 'Americas', date: 'Sep 30, 2026', excerpt: 'Americas net revenue $612.0M, +4.1% vs plan, margin 41.8% — strongest region.', signals: ['above plan', 'margin leader'] },
     ],
   },
-];
-
-export const TREND_DATA: Record<string, TrendPoint[]> = {
-  anxietyTrend: [
-    { month: 'Nov', value: 18 }, { month: 'Dec', value: 21 }, { month: 'Jan', value: 24 },
-    { month: 'Feb', value: 28 }, { month: 'Mar', value: 31 }, { month: 'Apr', value: 37 },
-    { month: 'May', value: 34 },
-  ],
-  sleepDisruption: [
-    { month: 'Nov', value: 14 }, { month: 'Dec', value: 17 }, { month: 'Jan', value: 19 },
-    { month: 'Feb', value: 23 }, { month: 'Mar', value: 29 }, { month: 'Apr', value: 33 },
-    { month: 'May', value: 31 },
-  ],
-  medicationAdherence: [
-    { month: 'Nov', value: 12 }, { month: 'Dec', value: 14 }, { month: 'Jan', value: 16 },
-    { month: 'Feb', value: 18 }, { month: 'Mar', value: 17 }, { month: 'Apr', value: 19 },
-    { month: 'May', value: 22 },
-  ],
-  missedAppointments: [
-    { month: 'Nov', value: 4 }, { month: 'Dec', value: 5 }, { month: 'Jan', value: 6 },
-    { month: 'Feb', value: 7 }, { month: 'Mar', value: 8 }, { month: 'Apr', value: 11 },
-    { month: 'May', value: 9 },
-  ],
-  risingAcuity: [
-    { month: 'Nov', value: 8 }, { month: 'Dec', value: 10 }, { month: 'Jan', value: 12 },
-    { month: 'Feb', value: 15 }, { month: 'Mar', value: 18 }, { month: 'Apr', value: 23 },
-    { month: 'May', value: 21 },
-  ],
-};
-
-export const COHORT_COMPARE_DATA = [
-  { metric: 'Sleep Disruption', postpartum: 68, anxiety: 47 },
-  { metric: 'Nighttime Anxiety', postpartum: 74, anxiety: 51 },
-  { metric: 'Missed Appointments', postpartum: 22, anxiety: 38 },
-  { metric: 'Med Adherence Issues', postpartum: 41, anxiety: 39 },
-  { metric: 'Work Stress Mentions', postpartum: 28, anxiety: 56 },
-  { metric: 'Treatment Motivation', postpartum: 72, anxiety: 68 },
-];
-
-export const RISK_DISTRIBUTION = [
-  { name: 'Low', value: 28, color: '#10b981' },
-  { name: 'Medium', value: 29, color: '#f59e0b' },
-  { name: 'High', value: 17, color: '#ef4444' },
-  { name: 'Critical', value: 6, color: '#7c3aed' },
-];
-
-export const THEME_FREQUENCY = [
-  { theme: 'Anxiety Escalation', count: 47 },
-  { theme: 'Sleep Disruption', count: 43 },
-  { theme: 'Medication Adherence', count: 38 },
-  { theme: 'Missed Appointments', count: 29 },
-  { theme: 'Emotional Overwhelm', count: 27 },
-  { theme: 'Postpartum Symptoms', count: 24 },
-  { theme: 'Work Stress', count: 22 },
-  { theme: 'Panic Episodes', count: 19 },
-];
-
-export const CASELOAD_DATA = [
-  { clinician: 'Dr. E. Carter', rising: 6, stable: 8, improving: 4 },
-  { clinician: 'Dr. M. Hernandez', rising: 4, stable: 10, improving: 5 },
-  { clinician: 'Lauren Walsh', rising: 5, stable: 7, improving: 3 },
-  { clinician: 'Priya Shah', rising: 3, stable: 6, improving: 4 },
-  { clinician: 'Dr. R. Kim', rising: 3, stable: 5, improving: 2 },
-  { clinician: 'Amanda Lewis', rising: 2, stable: 4, improving: 2 },
 ];

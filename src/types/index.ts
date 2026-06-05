@@ -1,94 +1,108 @@
-export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
-export type AcuityTrend = 'improving' | 'stable' | 'worsening';
-export type EngagementLevel = 'high' | 'medium' | 'low';
+export type Trend = 'up' | 'down' | 'flat';
+export type Tone = 'up' | 'down' | 'watch' | 'accent' | 'neutral';
+export type ConfidenceLevel = 'low' | 'medium' | 'high' | 'very-high';
+export type DataSystem = 'sellout' | 'finance' | 'supply';
 
 export type PageId =
   | 'overview'
-  | 'ask-mydata'
-  | 'clinical-notes'
-  | 'structured-extraction'
-  | 'cohorts'
+  | 'ask-netter'
+  | 'data-sources'
+  | 'signal-extraction'
+  | 'segments'
   | 'trends'
-  | 'patient-detail'
+  | 'region-detail'
   | 'audit-trail';
 
-export interface Patient {
+export interface Region {
+  id: string;
+  code: string;          // e.g. MER-AMER
+  name: string;
+  sellout: number;       // $M, Q3
+  yoy: number;           // % YoY growth (signed)
+  planVar: number;       // % vs plan (signed)
+  margin: number;        // gross margin %
+  trend: Trend;
+  color: string;         // chart color
+  lead: string;          // regional lead name
+}
+
+export interface Kpi {
+  id: string;
+  label: string;
+  value: string;         // formatted ("$1.62B")
+  delta?: number;        // signed % for DeltaBadge
+  sub?: string;          // supporting line
+  tone?: Tone;
+}
+
+export interface NextStep {
+  id: string;
+  title: string;
+  detail: string;
+  impact: string;        // e.g. "+$24M upside"
+  tone: Tone;
+}
+
+export interface Dataset {
   id: string;
   name: string;
-  age: number;
-  cohort: string;
-  clinician: string;
-  riskLevel: RiskLevel;
-  acuityTrend: AcuityTrend;
-  themes: string[];
-  lastVisit: string;
-  engagementLevel: EngagementLevel;
-  noteCount: number;
-  suggestedAction: string;
+  system: DataSystem;
+  sourceLabel: string;   // "POS / Retail Link", "NetSuite ERP", "WMS"
+  records: number;
+  freshness: string;     // "Synced 12 min ago"
+  status: 'live' | 'syncing' | 'stale';
+  owner: string;
 }
 
-export interface ExtractedSignals {
-  symptoms: string[];
-  anxietyTrend: string;
-  depressionTrend: string;
-  sleepQuality: string;
-  medicationAdherence: string;
-  appointmentAdherence: string;
-  riskFlags: string[];
-  protectiveFactors: string[];
-  treatmentResponse: string;
-  suggestedFollowUp: string;
-  acuityTrend: string;
-  confidenceScore: number;
-}
-
-export interface ClinicalNote {
-  id: string;
-  patientId: string;
+export interface DataRecord {
+  id: string;            // MER-SO-04821
+  dataset: string;       // dataset id
+  system: DataSystem;
+  region: string;
+  entity: string;        // SKU / account / GL line
+  metric: string;        // "Sell-out units", "Net revenue"…
+  value: string;         // formatted value
   date: string;
-  clinician: string;
-  cohort: string;
-  riskLevel: RiskLevel;
-  themes: string[];
+  tags: string[];
   excerpt: string;
   fullText: string;
-  tags: string[];
-  signals: ExtractedSignals;
+  confidence: ConfidenceLevel;
 }
 
-export interface CohortGroup {
+export interface Segment {
   id: string;
   name: string;
   description: string;
-  patientCount: number;
-  noteCount: number;
-  confidence: number;
-  color: string;
-  colorDark: string;
+  accounts: number;
+  revenue: number;       // $M
+  share: number;         // % of total
+  confidence: number;    // 0-100
+  trend: Trend;
   suggestedAction: string;
-  trend: 'improving' | 'stable' | 'worsening';
+  accent: Tone;
+}
+
+export interface SourceRow {
+  recordId: string;
+  system: DataSystem;
+  region: string;
+  date: string;
+  excerpt: string;
+  signals: string[];
 }
 
 export interface AuditEntry {
   id: string;
   query: string;
-  sourceNotes: number;
-  patientsAffected: number;
-  confidence: string;
+  sources: number;       // # rows grounded
+  systemsUsed: DataSystem[];
+  confidence: ConfidenceLevel;
   generatedAt: string;
   action: string;
-  sources: SourceExcerpt[];
+  sourceRows: SourceRow[];
 }
 
-export interface SourceExcerpt {
-  patientId: string;
-  date: string;
-  clinician: string;
-  excerpt: string;
-  signals: string[];
-}
-
-export interface TrendPoint {
+export interface SeriesPoint {
   month: string;
   value: number;
 }

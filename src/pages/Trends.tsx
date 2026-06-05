@@ -1,346 +1,407 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
+  AreaChart, Area, LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
-import { TrendingUp, TrendingDown, Users, X } from 'lucide-react';
-import {
-  TREND_DATA, COHORT_COMPARE_DATA, RISK_DISTRIBUTION, THEME_FREQUENCY, CASELOAD_DATA
-} from '../data';
+import { X, ArrowUpRight, TrendingUp } from 'lucide-react';
+import { TREND_SERIES, CHANNEL_MIX, SELLOUT_BY_REGION, TOTAL_YOY } from '../data';
 
-const CHART_COLORS = {
-  blue: '#3B82F6',
-  teal: '#14B8A6',
-  violet: '#8B5CF6',
-  amber: '#F59E0B',
-  red: '#EF4444',
-  emerald: '#10B981',
-  slate: '#64748B',
-};
+/* ── palette (concrete hex; var() unreliable inside recharts SVG) ── */
+const VIOLET = '#6D5EE6';
+const VIOLET_400 = '#9384EC';
+const LILAC = '#B9AEF2';
+const UP = '#0E9F6E';
+const WATCH = '#E08600';
+const GRID = '#EAE9F0';
+const AXIS = '#8A8792';
 
-const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{name: string; value: number; color: string}>; label?: string }) => {
-  if (active && payload && payload.length) {
-    return (
-      <div
-        className="rounded-[10px] p-3 text-[11px]"
-        style={{
-          backgroundColor: '#FFFFFF',
-          border: '1px solid rgba(15,23,42,0.08)',
-          boxShadow: '0 8px 24px -8px rgba(15,23,42,0.18)',
-        }}
-      >
-        <div className="font-medium mb-2" style={{ color: '#0F172A' }}>{label}</div>
-        {payload.map((p) => (
-          <div key={p.name} className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
-            <span style={{ color: '#94A3B8' }}>{p.name}:</span>
-            <span className="font-medium" style={{ color: '#0F172A' }}>{p.value}</span>
+const AXIS_TICK = { fontSize: 10, fill: AXIS };
+
+/* ── shared tooltip: white card, thin border, small ── */
+function ChartTooltip({
+  active, payload, label, unit, prefix,
+}: {
+  active?: boolean;
+  payload?: Array<{ value: number; name?: string; color?: string; payload?: Record<string, unknown> }>;
+  label?: string;
+  unit?: string;
+  prefix?: string;
+}) {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div
+      className="rounded-[9px] px-2.5 py-2 text-[11px]"
+      style={{ backgroundColor: 'var(--panel)', border: '1px solid var(--border)', boxShadow: '0 8px 24px -10px rgba(23,21,31,0.18)' }}
+    >
+      {label && <div className="font-medium mb-1 text-[11px]" style={{ color: 'var(--text)' }}>{label}</div>}
+      <div className="space-y-0.5">
+        {payload.map((p, i) => (
+          <div key={i} className="flex items-center gap-1.5 tabular" style={{ color: 'var(--secondary)' }}>
+            {p.color && <span className="w-[7px] h-[7px] rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />}
+            {p.name && payload.length > 1 && <span className="text-[10.5px]" style={{ color: 'var(--tertiary)' }}>{p.name}</span>}
+            <span className="font-medium" style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--text)' }}>
+              {prefix ?? ''}{p.value}{unit ?? ''}
+            </span>
           </div>
         ))}
       </div>
-    );
-  }
-  return null;
-};
+    </div>
+  );
+}
 
-interface DrillDown {
+/* ── drill panel content per chart ── */
+interface Drill {
   title: string;
-  value: string;
-  trend: 'up' | 'down' | 'stable';
+  bigValue: string;
+  badge?: { text: string; tone: 'up' | 'down' | 'watch' | 'accent' };
   note: string;
 }
 
-const AXIS_TICK = { fontSize: 10, fill: '#94A3B8' };
-const AXIS_TICK_SM = { fontSize: 9.5, fill: '#94A3B8' };
+const BADGE_TONE: Record<NonNullable<Drill['badge']>['tone'], { bg: string; border: string; color: string }> = {
+  up: { bg: 'var(--up-soft)', border: 'var(--up-soft-border)', color: 'var(--up-strong)' },
+  down: { bg: 'var(--down-soft)', border: 'var(--down-soft-border)', color: 'var(--down-strong)' },
+  watch: { bg: 'var(--watch-soft)', border: 'var(--watch-soft-border)', color: 'var(--watch-strong)' },
+  accent: { bg: 'var(--accent-soft)', border: 'var(--accent-soft-border)', color: 'var(--accent-strong)' },
+};
+
+/* ── card shell: title + sub + value pill, clickable, hosts a chart ── */
+function ChartCard({
+  title, sub, valuePill, span, onOpen, children,
+}: {
+  title: string;
+  sub?: string;
+  valuePill?: { text: string; tone: 'up' | 'down' | 'watch' | 'accent' };
+  span?: boolean;
+  onOpen: () => void;
+  children: React.ReactNode;
+}) {
+  const pill = valuePill ? BADGE_TONE[valuePill.tone] : null;
+  return (
+    <button
+      onClick={onOpen}
+      className={`card card-interactive p-4 text-left flex flex-col ${span ? 'col-span-2' : ''}`}
+    >
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <div className="text-[12.5px] font-medium leading-tight" style={{ color: 'var(--text)' }}>{title}</div>
+          {sub && <div className="text-[11px] mt-0.5" style={{ color: 'var(--tertiary)' }}>{sub}</div>}
+        </div>
+        {pill && valuePill && (
+          <span
+            className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium tabular flex-shrink-0"
+            style={{ backgroundColor: pill.bg, border: `1px solid ${pill.border}`, color: pill.color, fontVariantNumeric: 'tabular-nums' }}
+          >
+            {valuePill.tone === 'up' && <ArrowUpRight size={10} strokeWidth={2.25} />}
+            {valuePill.text}
+          </span>
+        )}
+      </div>
+      <div className="flex-1">{children}</div>
+    </button>
+  );
+}
 
 export default function Trends() {
-  const [drillDown, setDrillDown] = useState<DrillDown | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
 
-  const showDrill = (d: DrillDown) => setDrillDown(d);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrill(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const channelTotal = CHANNEL_MIX.reduce((a, c) => a + c.value, 0);
 
   return (
-    <div className="px-8 py-8 relative">
-      <div className="mb-6 flex items-start justify-between">
+    <div className="px-8 pt-7 pb-12 max-w-6xl mx-auto" style={{ backgroundColor: 'var(--bg)' }}>
+      {/* Header */}
+      <div className="flex items-end justify-between mb-6">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tightest" style={{ color: '#0F172A' }}>Trends</h1>
-          <p className="text-[13px] mt-1" style={{ color: '#64748B' }}>
-            Longitudinal patterns extracted from 250 clinical notes across 80 patients.
-          </p>
+          <div className="flex items-center gap-2 mb-1.5">
+            <TrendingUp size={15} strokeWidth={1.85} style={{ color: 'var(--accent)' }} />
+            <h1 className="text-[22px] font-semibold leading-none tracking-tightest" style={{ color: 'var(--text)' }}>Trends</h1>
+          </div>
+          <p className="text-[13px]" style={{ color: 'var(--tertiary)' }}>How Q3 built, month by month.</p>
         </div>
-        <span className="text-[11.5px]" style={{ color: '#94A3B8' }}>Nov 2025 — May 2026</span>
+        <span className="mono-label">Jan – Sep 2026</span>
       </div>
 
+      {/* Chart grid */}
       <div className="grid grid-cols-3 gap-4">
-        {/* Anxiety trend - hero chart */}
-        <div
-          className="col-span-2 card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Anxiety Escalation', value: '+94%', trend: 'up', note: 'Patients with documented anxiety escalation signals have nearly doubled since November 2025, driven primarily by the Anxiety Therapy and Postpartum cohorts.' })}
+        {/* HERO: Q3 sell-out by month */}
+        <ChartCard
+          title="Q3 sell-out by month"
+          sub="Net sell-out, $M"
+          valuePill={{ text: `+${TOTAL_YOY.toFixed(1)}% YoY`, tone: 'up' }}
+          span
+          onOpen={() => setDrill({
+            title: 'Q3 sell-out by month',
+            bigValue: '$203M',
+            badge: { text: `+${TOTAL_YOY.toFixed(1)}% YoY`, tone: 'up' },
+            note: 'September closed the quarter at its high, up from $186M in July. The curve compounds month over month, led by the Americas and Asia Pacific, with a brief May dip that recovered fully by June.',
+          })}
         >
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Anxiety Escalation Signals</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>Patients with documented worsening — by month</div>
-            </div>
-            <div
-              className="flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium"
-              style={{ backgroundColor: 'rgba(239,68,68,0.06)', color: '#B91C1C', border: '1px solid rgba(239,68,68,0.18)' }}
-            >
-              <TrendingUp size={11} strokeWidth={1.75} />
-              +94% vs Nov
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={180}>
-            <AreaChart data={TREND_DATA.anxietyTrend} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height={188}>
+            <AreaChart data={TREND_SERIES.sellout} margin={{ top: 6, right: 6, left: -20, bottom: 0 }}>
               <defs>
-                <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={CHART_COLORS.blue} stopOpacity={0.18} />
-                  <stop offset="95%" stopColor={CHART_COLORS.blue} stopOpacity={0} />
+                <linearGradient id="grad-sellout" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={VIOLET} stopOpacity={0.18} />
+                  <stop offset="100%" stopColor={VIOLET} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" vertical={false} />
+              <CartesianGrid strokeDasharray="2 4" stroke={GRID} vertical={false} />
               <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="value" name="Patients" stroke={CHART_COLORS.blue} strokeWidth={1.75} fill="url(#blueGrad)" dot={{ fill: CHART_COLORS.blue, r: 2.5, strokeWidth: 0 }} activeDot={{ r: 4, strokeWidth: 2, stroke: '#FFFFFF' }} />
+              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
+              <Tooltip cursor={{ stroke: GRID, strokeWidth: 1 }} content={<ChartTooltip unit="M" prefix="$" />} />
+              <Area type="monotone" dataKey="value" stroke={VIOLET} strokeWidth={2} fill="url(#grad-sellout)" animationDuration={800} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </ChartCard>
 
-        {/* Risk distribution */}
-        <div
-          className="card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Risk Distribution', value: '23 rising', trend: 'up', note: '29% of patients currently show high or critical risk signals. Rising acuity is concentrated in the Anxiety and Postpartum cohorts.' })}
+        {/* Donut: channel mix */}
+        <ChartCard
+          title="Channel mix"
+          sub="Share of sell-out"
+          onOpen={() => setDrill({
+            title: 'Channel mix',
+            bigValue: '34%',
+            badge: { text: 'Owned retail leads', tone: 'accent' },
+            note: 'Owned retail and e-commerce together hold 63% of sell-out, and the owned mix is still expanding. Marketplace and distribution are the lower-margin tail and have been flat across the quarter.',
+          })}
         >
-          <div className="mb-3">
-            <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Patients by Risk Level</div>
-            <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>Current snapshot — 80 patients</div>
-          </div>
-          <ResponsiveContainer width="100%" height={130}>
-            <PieChart>
-              <Pie data={RISK_DISTRIBUTION} cx="50%" cy="50%" innerRadius={38} outerRadius={60} paddingAngle={2} dataKey="value" strokeWidth={0}>
-                {RISK_DISTRIBUTION.map(entry => (
-                  <Cell key={entry.name} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip formatter={(v) => [v, 'patients']} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="grid grid-cols-2 gap-1.5 mt-2">
-            {RISK_DISTRIBUTION.map(({ name, value, color }) => (
-              <div key={name} className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
-                <span className="text-[10.5px]" style={{ color: '#64748B' }}>{name}: <strong style={{ color: '#0F172A' }}>{value}</strong></span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Sleep disruption */}
-        <div
-          className="card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Sleep Disruption', value: '+121%', trend: 'up', note: 'Sleep disruption mentions have more than doubled since November. This pattern correlates strongly with rising acuity across both Postpartum and Anxiety cohorts.' })}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Sleep Disruption</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>Mentions over time</div>
+          <div className="flex flex-col items-center">
+            <ResponsiveContainer width="100%" height={132}>
+              <PieChart>
+                <Pie
+                  data={CHANNEL_MIX}
+                  dataKey="value"
+                  nameKey="channel"
+                  innerRadius={38}
+                  outerRadius={60}
+                  paddingAngle={2}
+                  stroke="none"
+                  animationDuration={800}
+                >
+                  {CHANNEL_MIX.map((c, i) => <Cell key={i} fill={c.color} />)}
+                </Pie>
+                <Tooltip content={<ChartTooltip unit="%" />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="w-full mt-2 space-y-1">
+              {CHANNEL_MIX.map(c => (
+                <div key={c.channel} className="flex items-center gap-2 text-[11px]">
+                  <span className="w-[7px] h-[7px] rounded-full flex-shrink-0" style={{ backgroundColor: c.color }} />
+                  <span className="flex-1 truncate" style={{ color: 'var(--secondary)' }}>{c.channel}</span>
+                  <span className="font-medium tabular" style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                    {Math.round((c.value / channelTotal) * 100)}%
+                  </span>
+                </div>
+              ))}
             </div>
-            <TrendingUp size={12} strokeWidth={1.75} style={{ color: CHART_COLORS.violet }} />
           </div>
-          <ResponsiveContainer width="100%" height={130}>
-            <AreaChart data={TREND_DATA.sleepDisruption} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+        </ChartCard>
+
+        {/* Attainment vs plan */}
+        <ChartCard
+          title="Attainment vs plan"
+          sub="% of operating plan"
+          valuePill={{ text: '101.4%', tone: 'up' }}
+          onOpen={() => setDrill({
+            title: 'Attainment vs plan',
+            bigValue: '101.4%',
+            badge: { text: 'Above plan', tone: 'up' },
+            note: 'The company crossed 100% of plan in April and has held above it since, finishing September at 101.4%. The line is shallow but steady, masking Japan, which remains the one region below its own target.',
+          })}
+        >
+          <ResponsiveContainer width="100%" height={150}>
+            <AreaChart data={TREND_SERIES.planAttainment} margin={{ top: 6, right: 6, left: -20, bottom: 0 }}>
               <defs>
-                <linearGradient id="violetGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={CHART_COLORS.violet} stopOpacity={0.18} />
-                  <stop offset="95%" stopColor={CHART_COLORS.violet} stopOpacity={0} />
+                <linearGradient id="grad-plan" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={VIOLET_400} stopOpacity={0.18} />
+                  <stop offset="100%" stopColor={VIOLET_400} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" vertical={false} />
-              <XAxis dataKey="month" tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <YAxis tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="value" name="Patients" stroke={CHART_COLORS.violet} strokeWidth={1.75} fill="url(#violetGrad)" dot={{ fill: CHART_COLORS.violet, r: 2, strokeWidth: 0 }} />
+              <CartesianGrid strokeDasharray="2 4" stroke={GRID} vertical={false} />
+              <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} domain={[96, 102]} />
+              <Tooltip cursor={{ stroke: GRID, strokeWidth: 1 }} content={<ChartTooltip unit="%" />} />
+              <Area type="monotone" dataKey="value" stroke={VIOLET_400} strokeWidth={2} fill="url(#grad-plan)" animationDuration={800} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </ChartCard>
 
-        {/* Cohort comparison */}
-        <div
-          className="col-span-2 card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Cohort Comparison', value: '42% higher sleep', trend: 'stable', note: 'Postpartum patients show significantly higher sleep disruption and nighttime anxiety, while Anxiety Therapy patients show higher missed appointment rates and work stress signals.' })}
+        {/* Multi-line: regional sell-out */}
+        <ChartCard
+          title="Regional sell-out, $M"
+          sub="Monthly net sell-out by region"
+          span
+          onOpen={() => setDrill({
+            title: 'Regional sell-out',
+            bigValue: 'Americas leads',
+            badge: { text: 'Japan diverging', tone: 'down' },
+            note: 'The Americas and Asia Pacific both compound through the quarter, with Asia Pacific the steeper of the two. Japan runs the opposite way, sliding from $18M in January to $13M in September, a structural softness in the mid-tier line.',
+          })}
         >
-          <div className="mb-4">
-            <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Postpartum vs Anxiety Therapy — Signal Comparison</div>
-            <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>% of cohort patients with documented signal</div>
-          </div>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={COHORT_COMPARE_DATA} margin={{ top: 5, right: 10, left: -20, bottom: 5 }} barGap={4}>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" vertical={false} />
-              <XAxis dataKey="metric" tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <YAxis tick={AXIS_TICK_SM} axisLine={false} tickLine={false} unit="%" />
-              <Tooltip content={<CustomTooltip />} />
-              <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px', color: '#64748B' }} iconType="circle" iconSize={8} />
-              <Bar dataKey="postpartum" name="Postpartum MH" fill={CHART_COLORS.violet} radius={[4, 4, 0, 0]} maxBarSize={26} />
-              <Bar dataKey="anxiety" name="Anxiety Therapy" fill={CHART_COLORS.blue} radius={[4, 4, 0, 0]} maxBarSize={26} />
+          <ResponsiveContainer width="100%" height={188}>
+            <LineChart margin={{ top: 6, right: 6, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="2 4" stroke={GRID} vertical={false} />
+              <XAxis dataKey="month" type="category" allowDuplicatedCategory={false} tick={AXIS_TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
+              <Tooltip cursor={{ stroke: GRID, strokeWidth: 1 }} content={<ChartTooltip unit="M" prefix="$" />} />
+              <Legend
+                iconType="plainline"
+                wrapperStyle={{ fontSize: 11, color: AXIS, paddingTop: 4 }}
+              />
+              <Line data={TREND_SERIES.americas} dataKey="value" name="Americas" stroke={VIOLET} strokeWidth={2} dot={false} animationDuration={800} />
+              <Line data={TREND_SERIES.apac} dataKey="value" name="Asia Pacific" stroke={LILAC} strokeWidth={2} dot={false} animationDuration={800} />
+              <Line data={TREND_SERIES.japan} dataKey="value" name="Japan" stroke={WATCH} strokeWidth={2} dot={false} animationDuration={800} />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartCard>
+
+        {/* Bar: sell-out by region */}
+        <ChartCard
+          title="Sell-out by region"
+          sub="Q3 net sell-out, $M"
+          onOpen={() => setDrill({
+            title: 'Sell-out by region',
+            bigValue: '$612M',
+            badge: { text: 'Americas top region', tone: 'accent' },
+            note: 'The Americas carries the largest single share of Q3 sell-out at $612M, ahead of Europe and Asia Pacific. Japan and the smaller markets make up the tail. This view is cumulative for the quarter rather than monthly.',
+          })}
+        >
+          <ResponsiveContainer width="100%" height={150}>
+            <BarChart data={SELLOUT_BY_REGION} margin={{ top: 6, right: 6, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="2 4" stroke={GRID} vertical={false} />
+              <XAxis dataKey="region" tick={{ fontSize: 9, fill: AXIS }} axisLine={false} tickLine={false} interval={0} />
+              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
+              <Tooltip cursor={{ fill: 'var(--surface)' }} content={<ChartTooltip unit="M" prefix="$" />} />
+              <Bar dataKey="value" radius={[5, 5, 0, 0]} maxBarSize={32} animationDuration={700}>
+                {SELLOUT_BY_REGION.map((d, i) => <Cell key={i} fill={d.color ?? VIOLET} />)}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </ChartCard>
 
-        {/* Medication adherence */}
-        <div
-          className="card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Medication Adherence Issues', value: '+83%', trend: 'up', note: 'Medication adherence concerns are increasing across all cohorts, with Medication Management showing the highest concentration.' })}
+        {/* Area: weeks of supply */}
+        <ChartCard
+          title="Weeks of supply"
+          sub="Network average, weeks"
+          valuePill={{ text: 'Tightening', tone: 'watch' }}
+          onOpen={() => setDrill({
+            title: 'Weeks of supply',
+            bigValue: '5.9 wk',
+            badge: { text: 'Tightening', tone: 'watch' },
+            note: 'Weeks of supply has fallen steadily from 9.1 in January to 5.9 in September as sell-out outran replenishment. Falling cover is healthy until it crosses the floor; Asia Pacific is now the region to watch ahead of the holiday launch.',
+          })}
         >
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Medication Adherence Issues</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>Patients flagged by month</div>
-            </div>
-            <TrendingUp size={12} strokeWidth={1.75} style={{ color: CHART_COLORS.amber }} />
-          </div>
-          <ResponsiveContainer width="100%" height={130}>
-            <AreaChart data={TREND_DATA.medicationAdherence} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height={150}>
+            <AreaChart data={TREND_SERIES.inventoryWeeks} margin={{ top: 6, right: 6, left: -20, bottom: 0 }}>
               <defs>
-                <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={CHART_COLORS.amber} stopOpacity={0.18} />
-                  <stop offset="95%" stopColor={CHART_COLORS.amber} stopOpacity={0} />
+                <linearGradient id="grad-supply" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={WATCH} stopOpacity={0.18} />
+                  <stop offset="100%" stopColor={WATCH} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" vertical={false} />
-              <XAxis dataKey="month" tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <YAxis tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="value" name="Patients" stroke={CHART_COLORS.amber} strokeWidth={1.75} fill="url(#amberGrad)" dot={{ fill: CHART_COLORS.amber, r: 2, strokeWidth: 0 }} />
+              <CartesianGrid strokeDasharray="2 4" stroke={GRID} vertical={false} />
+              <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} domain={[5, 10]} />
+              <Tooltip cursor={{ stroke: GRID, strokeWidth: 1 }} content={<ChartTooltip unit=" wk" />} />
+              <Area type="monotone" dataKey="value" stroke={WATCH} strokeWidth={2} fill="url(#grad-supply)" animationDuration={800} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </ChartCard>
 
-        {/* Top themes */}
-        <div
-          className="col-span-2 card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Top Clinical Themes', value: 'Anxiety #1', trend: 'up', note: 'Anxiety escalation and sleep disruption are the two most frequently documented clinical themes, with significant overlap between them.' })}
+        {/* Area: gross margin */}
+        <ChartCard
+          title="Gross margin"
+          sub="Blended, %"
+          valuePill={{ text: '38.6%', tone: 'up' }}
+          onOpen={() => setDrill({
+            title: 'Gross margin',
+            bigValue: '38.6%',
+            badge: { text: '+120 bps YTD', tone: 'up' },
+            note: 'Blended gross margin has expanded gently all year, from 37.4% in January to 38.6% in September, as the mix shifted toward owned channels. Europe is the drag, giving back roughly 120 bps on deeper promotions, offset by improving Asia Pacific mix.',
+          })}
         >
-          <div className="mb-4">
-            <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Top Recurring Clinical Themes</div>
-            <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>By mention count across all notes</div>
-          </div>
-          <ResponsiveContainer width="100%" height={170}>
-            <BarChart data={THEME_FREQUENCY} layout="vertical" margin={{ top: 0, right: 20, left: 60, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" horizontal={false} />
-              <XAxis type="number" tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <YAxis type="category" dataKey="theme" tick={{ fontSize: 10, fill: '#475569' }} axisLine={false} tickLine={false} width={100} />
-              <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="count" name="Mentions" fill={CHART_COLORS.teal} radius={[0, 4, 4, 0]} maxBarSize={14} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Rising acuity caseloads */}
-        <div
-          className="card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Rising Acuity Caseloads', value: '23 patients', trend: 'up', note: 'Dr. Carter carries the highest concentration of rising-acuity patients. Caseload review recommended for equitable distribution.' })}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Rising Acuity Caseloads</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>By clinician</div>
-            </div>
-            <Users size={12} strokeWidth={1.75} style={{ color: '#94A3B8' }} />
-          </div>
-          <ResponsiveContainer width="100%" height={170}>
-            <BarChart data={CASELOAD_DATA} margin={{ top: 0, right: 5, left: -25, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" vertical={false} />
-              <XAxis dataKey="clinician" tick={{ fontSize: 9, fill: '#94A3B8' }} axisLine={false} tickLine={false} angle={-20} textAnchor="end" />
-              <YAxis tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="rising" name="Rising" stackId="a" fill={CHART_COLORS.red} />
-              <Bar dataKey="stable" name="Stable" stackId="a" fill={CHART_COLORS.slate} />
-              <Bar dataKey="improving" name="Improving" stackId="a" fill={CHART_COLORS.emerald} radius={[3, 3, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Missed appointments */}
-        <div
-          className="card card-interactive p-5"
-          onClick={() => showDrill({ title: 'Missed Appointment Risk', value: '9 patients', trend: 'up', note: 'Missed appointments have been increasing since January. The April peak coincides with rising acuity signals in multiple cohorts.' })}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <div className="text-[13px] font-medium" style={{ color: '#0F172A' }}>Missed Appointment Risk</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: '#94A3B8' }}>Patients flagged by month</div>
-            </div>
-            <TrendingDown size={12} strokeWidth={1.75} style={{ color: CHART_COLORS.red }} />
-          </div>
-          <ResponsiveContainer width="100%" height={130}>
-            <AreaChart data={TREND_DATA.missedAppointments} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height={150}>
+            <AreaChart data={TREND_SERIES.grossMargin} margin={{ top: 6, right: 6, left: -20, bottom: 0 }}>
               <defs>
-                <linearGradient id="redGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={CHART_COLORS.red} stopOpacity={0.18} />
-                  <stop offset="95%" stopColor={CHART_COLORS.red} stopOpacity={0} />
+                <linearGradient id="grad-margin" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={UP} stopOpacity={0.18} />
+                  <stop offset="100%" stopColor={UP} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="2 4" stroke="#F1F5F9" vertical={false} />
-              <XAxis dataKey="month" tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <YAxis tick={AXIS_TICK_SM} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="value" name="Patients" stroke={CHART_COLORS.red} strokeWidth={1.75} fill="url(#redGrad)" dot={{ fill: CHART_COLORS.red, r: 2, strokeWidth: 0 }} />
+              <CartesianGrid strokeDasharray="2 4" stroke={GRID} vertical={false} />
+              <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} domain={[37, 39]} />
+              <Tooltip cursor={{ stroke: GRID, strokeWidth: 1 }} content={<ChartTooltip unit="%" />} />
+              <Area type="monotone" dataKey="value" stroke={UP} strokeWidth={2} fill="url(#grad-margin)" animationDuration={800} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </ChartCard>
+      </div>
+
+      {/* Footer */}
+      <div className="mt-6 text-[10.5px]" style={{ color: 'var(--quaternary)' }}>
+        Synthetic demo data — figures are illustrative.
       </div>
 
       {/* Drill-down side panel */}
-      {drillDown && (
-        <div
-          className="fixed right-0 top-14 bottom-0 w-80 p-6 z-20 overflow-y-auto animate-slide-up"
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderLeft: '1px solid rgba(15,23,42,0.06)',
-            boxShadow: '-12px 0 32px -8px rgba(15,23,42,0.06)',
-          }}
-        >
-          <div className="flex items-center justify-between mb-5">
-            <h3 className="text-[14px] font-semibold tracking-tight" style={{ color: '#0F172A' }}>{drillDown.title}</h3>
-            <button
-              onClick={() => setDrillDown(null)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
-              style={{ color: '#94A3B8' }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(15,23,42,0.04)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-            >
-              <X size={14} strokeWidth={1.75} />
-            </button>
-          </div>
+      {drill && (
+        <>
           <div
-            className="text-[32px] font-semibold tracking-tightest leading-none mb-2"
-            style={{ color: drillDown.trend === 'up' ? '#DC2626' : drillDown.trend === 'down' ? '#059669' : '#0F172A' }}
-          >
-            {drillDown.value}
-          </div>
-          <div className="flex items-center gap-1.5 mb-5">
-            {drillDown.trend === 'up' ? <TrendingUp size={12} strokeWidth={1.75} style={{ color: '#DC2626' }} /> : drillDown.trend === 'down' ? <TrendingDown size={12} strokeWidth={1.75} style={{ color: '#059669' }} /> : null}
-            <span className="text-[11.5px]" style={{ color: '#94A3B8' }}>{drillDown.trend === 'up' ? 'Rising trend' : drillDown.trend === 'down' ? 'Declining' : 'Stable'}</span>
-          </div>
+            className="fixed inset-0 z-30 animate-fade-in"
+            style={{ backgroundColor: 'rgba(23,21,31,0.20)', backdropFilter: 'blur(2px)' }}
+            onClick={() => setDrill(null)}
+          />
           <div
-            className="p-4 rounded-[10px] text-[12.5px] leading-relaxed mb-5 text-balance"
-            style={{ backgroundColor: '#FAFAFB', border: '1px solid rgba(15,23,42,0.05)', color: '#475569' }}
+            className="fixed right-0 top-14 bottom-0 w-80 z-40 flex flex-col animate-slide-up"
+            style={{ backgroundColor: 'var(--panel)', borderLeft: '1px solid var(--border)', boxShadow: '-16px 0 40px -12px rgba(23,21,31,0.14)' }}
           >
-            {drillDown.note}
-          </div>
-          <div className="space-y-2">
-            <div className="text-[10px] font-medium uppercase tracking-[0.10em]" style={{ color: '#94A3B8' }}>Operational note</div>
-            <div className="text-[11.5px] leading-relaxed" style={{ color: '#64748B' }}>
-              This signal is derived from unstructured clinical note analysis. Review with clinical team before acting on operational recommendations.
+            <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+              <span className="mono-label">Trend detail</span>
+              <button
+                onClick={() => setDrill(null)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
+                style={{ color: 'var(--tertiary)' }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
             </div>
-            <div
-              className="mt-3 px-3 py-2 rounded-[8px]"
-              style={{ backgroundColor: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.20)' }}
-            >
-              <div className="text-[11px] font-medium" style={{ color: '#B45309' }}>Synthetic demo data — not real patients</div>
+            <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-5">
+              <div className="text-[13px] font-medium mb-3" style={{ color: 'var(--text)' }}>{drill.title}</div>
+              <div className="flex items-center gap-2 mb-4 flex-wrap">
+                <span className="text-[30px] font-semibold leading-none tabular tracking-tightest" style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                  {drill.bigValue}
+                </span>
+                {drill.badge && (
+                  <span
+                    className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium tabular"
+                    style={{
+                      backgroundColor: BADGE_TONE[drill.badge.tone].bg,
+                      border: `1px solid ${BADGE_TONE[drill.badge.tone].border}`,
+                      color: BADGE_TONE[drill.badge.tone].color,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {drill.badge.tone === 'up' && <ArrowUpRight size={10} strokeWidth={2.25} />}
+                    {drill.badge.text}
+                  </span>
+                )}
+              </div>
+              <p className="text-[12.5px] leading-relaxed mb-5" style={{ color: 'var(--secondary)' }}>{drill.note}</p>
+              <div
+                className="rounded-[8px] px-3 py-2.5 text-[11px] italic leading-relaxed"
+                style={{ backgroundColor: 'var(--watch-soft)', border: '1px solid var(--watch-soft-border)', color: 'var(--watch-strong)' }}
+              >
+                Synthetic demo data. Figures are illustrative and should not be used for reporting.
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
