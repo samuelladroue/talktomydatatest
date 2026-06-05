@@ -1,60 +1,41 @@
-# Talk to MyData — Clinical Notes Intelligence
+# Meridian · Talk to your data — Netter demo
 
-A polished, front-end-only demo of an enterprise healthcare AI platform that turns unstructured behavioral-health clinical notes into searchable, explainable, structured operational intelligence.
+A self-contained, **fully scripted** product demo of *Talk to your data*: a conversational
+finance / BI surface built on the **Netter** platform for **Meridian**, a fictional global
+consumer-electronics brand. A Retail Director asks business questions in plain English;
+Netter answers from the company's sell-out, finance and supply systems, shows the sources it
+grounded each answer in, and generates the supporting analytics inline.
 
-Built for **Luna Joy** (behavioral health / women's mental health provider) as a sales demo.
+There is no backend and no model call. Every answer is deterministic and synthetic. The
+point is the experience, for a walkthrough video.
 
-> ⚠️ **Synthetic demo data only.** No backend. No real AI calls. No APIs. No PHI. All responses are pre-scripted and grounded in mock source notes.
-
-## Features
-
-- **Ask MyData** — ChatGPT/Claude-style chat interface with streaming responses, source citations, and a full clinical-note source panel
-- **Structured Extraction** — split view showing how raw clinical notes get transformed into structured operational signals
-- **Cohorts** — patient grouping by extracted clinical signals
-- **Clinical Notes** — searchable, filterable note browser
-- **Trends** — longitudinal charts (anxiety escalation, sleep disruption, missed appointments, cohort comparisons)
-- **Patient Detail** — document-style patient profile
-- **Sources & Audit Trail** — full traceability of AI insights back to source notes
-
-## Demo flow
-
-1. Open the Overview — type a question in the hero input or click a suggested prompt.
-2. The chat opens and streams a grounded answer with expandable source cards.
-3. Click any source card to open the full clinical note with the AI-cited excerpt highlighted in place.
-
-### Pre-scripted demo questions
-
-- *"Which patients show worsening anxiety over the last 60 days?"*
-- *"Is the patient Luna Rossa currently pregnant?"*
-- *"Which patients may be at risk of dropping out of care?"*
-- *"Analyze and structure this clinical note"*
-- *"Compare postpartum vs anxiety therapy cohorts"*
-
-The keyword matcher routes free-text queries to the closest scripted response (e.g. anything containing "pregnant" → Luna Rossa script). Unrecognized queries get a polite fallback.
-
-## Stack
-
-- React + TypeScript
-- Vite
-- TailwindCSS
-- Recharts
-- Lucide React
-
-## Run locally
+## Run
 
 ```bash
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5173/
+Then open the printed local URL.
 
-## Build
+## What to show
 
-```bash
-npm run build
-```
+- **Overview** — the morning briefing: ask box, quarter KPIs, and what Netter flagged.
+- **Ask Netter** — the centerpiece. Click a suggested question (or type one) and watch Netter
+  stage its thinking, stream the answer, attach grounding chips (Sell-out / Finance / Supply +
+  a confidence read), render a live analytics dashboard, and link to the exact source records.
+  Try: *"Which regions are driving Q3 performance, and where are we below plan?"*
+- **Data sources** — the three connected systems and a browsable, grounded record table.
+- **Signal extraction** — an unstructured regional report turned into structured signals.
+- **Segments**, **Trends**, **Region detail** — the supporting analytics surfaces.
+- **Sources & audit** — every answer logged with the systems and records behind it.
 
-## Keyboard shortcut
+`⌘K` jumps to Ask Netter from anywhere.
 
-- `⌘K` / `Ctrl+K` — jump to Ask MyData from anywhere
+## Design
+
+Light, calm operator UI with one committed violet accent (the Netter brand). Structure comes
+from 1px borders; color carries finance meaning (up / down / watch / grounded). Tokens and the
+component contract live in `DESIGN.md`; product framing lives in `PRODUCT.md`.
+
+Stack: React + Vite + TypeScript + Tailwind + Recharts. All data is in `src/data/`.

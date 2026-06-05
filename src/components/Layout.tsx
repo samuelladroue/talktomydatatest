@@ -11,7 +11,7 @@ interface LayoutProps {
 
 export default function Layout({ children, currentPage, navigate }: LayoutProps) {
   return (
-    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: '#FAFAFB' }}>
+    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: 'var(--bg)' }}>
       <Sidebar currentPage={currentPage} navigate={navigate} />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <TopBar currentPage={currentPage} navigate={navigate} />
